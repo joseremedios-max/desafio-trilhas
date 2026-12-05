@@ -1,299 +1,246 @@
 document.addEventListener('DOMContentLoaded', () => {
-    console.log('Home.js carregado e DOMContentLoaded disparado!');
     const registrationForm = document.getElementById('registrationForm');
-    console.log('Formulário encontrado:', registrationForm);
+    if (!registrationForm) return;
 
-    // --- Funções de máscara e lógica de CEP ---
-    function mascara(i) {
-        var v = i.value;
-        if (isNaN(v[v.length - 1])) { // impede digitar outra coisa a não ser número
-            i.value = v.substring(0, v.length - 1);
-            return;
+    const nomeInput = document.getElementById('Nome');
+    const nascInput = document.getElementById('Nasc');
+    const cpfInput = document.getElementById('CPF');
+    const sexoSelect = document.getElementById('Sexo');
+    const emailInput = document.getElementById('Email');
+    const telInput = document.getElementById('Tel');
+    const termsCheckbox = document.getElementById('termsCheckbox');
+
+    // --- Máscaras de entrada ---
+    function formatCPF(value) {
+        const digits = value.replace(/\D/g, '').slice(0, 11);
+        return digits
+            .replace(/(\d{3})(\d)/, '$1.$2')
+            .replace(/(\d{3})(\d)/, '$1.$2')
+            .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+    }
+
+    function formatPhone(value) {
+        const digits = value.replace(/\D/g, '').slice(0, 11);
+        if (!digits) return '';
+        if (digits.length <= 10) {
+            return digits
+                .replace(/(\d{2})(\d)/, '($1) $2')
+                .replace(/(\d{4})(\d)/, '$1-$2');
         }
-        i.setAttribute("maxlength", "14");
-        if (v.length == 3 || v.length == 7) i.value += ".";
-        if (v.length == 11) i.value += "-";
+        return digits
+            .replace(/(\d{2})(\d)/, '($1) $2')
+            .replace(/(\d{5})(\d)/, '$1-$2');
     }
 
-    function phoneMask(value) {
-        if (!value) return ""
-        value = value.replace(/\D/g, '')
-        value = value.replace(/(\d{2})(\d)/, "($1) $2")
-        value = value.replace(/(\d)(\d{4})$/, "$1-$2")
-        return value
-    }
-
-    function handlePhone(event) {
-        let input = event.target
-        input.value = phoneMask(input.value)
-    }
-
-    async function handleZipCode(event) {
-        let input = event.target;
-        input.value = zipCodeMask(input.value);
-
-        if (input.value.length === 9) { // CEP completo ex: 12345-678
-            const cep = input.value.replace(/\D/g, ''); // Remove a máscara para a requisição
-            const mensagemErro = document.getElementById('mensagem-erro');
-
-            try {
-                // Manter o fetch do ViaCEP aqui, pois é funcionalidade do frontend
-                // A URL está correta. Se houver erro, é problema de rede/ambiente.
-                const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-
-                // Verifica se a resposta HTTP do ViaCEP foi bem-sucedida (status 2xx)
-                if (!response.ok) {
-                    throw new Error(`Erro HTTP! Status: ${response.status}`);
-                }
-
-                const data = await response.json();
-
-                if (data.erro) { // Se o ViaCEP retornar um erro específico (CEP não encontrado)
-                    mensagemErro.style.display = 'block';
-                    mensagemErro.textContent = 'CEP não encontrado.';
-                    document.getElementById('Rua').value = '';
-                    document.getElementById('Cidade').value = '';
-                    document.getElementById('Estado').value = '';
-                } else {
-                    mensagemErro.style.display = 'none';
-                    document.getElementById('Rua').value = data.logradouro || '';
-                    document.getElementById('Cidade').value = data.localidade || '';
-                    document.getElementById('Estado').value = data.uf || '';
-                }
-            } catch (error) {
-                console.error('Erro ao buscar CEP (rede ou API):', error);
-                mensagemErro.textContent = `Erro ao buscar CEP. Verifique sua conexão. (${error.message})`;
-                mensagemErro.style.display = 'block';
-                document.getElementById('Rua').value = ''; // Limpa os campos em caso de erro
-                document.getElementById('Cidade').value = '';
-                document.getElementById('Estado').value = '';
-            }
-        } else {
-            document.getElementById('mensagem-erro').style.display = 'none';
+    // --- Regras de validação ---
+    function isValidCPF(value) {
+        const digits = value.replace(/\D/g, '');
+        if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) {
+            return false;
         }
+
+        let sum = 0;
+        for (let i = 0; i < 9; i++) {
+            sum += Number(digits[i]) * (10 - i);
+        }
+        let firstDigit = (sum * 10) % 11;
+        if (firstDigit === 10) firstDigit = 0;
+        if (firstDigit !== Number(digits[9])) {
+            return false;
+        }
+
+        sum = 0;
+        for (let i = 0; i < 10; i++) {
+            sum += Number(digits[i]) * (11 - i);
+        }
+        let secondDigit = (sum * 10) % 11;
+        if (secondDigit === 10) secondDigit = 0;
+
+        return secondDigit === Number(digits[10]);
     }
 
-    function zipCodeMask(value) {
-        if (!value) return ""
-        value = value.replace(/\D/g, '')
-        value = value.replace(/(\d{5})(\d)/, "$1-$2")
-        return value
+    function isValidEmail(value) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
     }
 
-    // --- Lógica de validação e envio do formulário ---
+    function isValidPhone(value) {
+        const digits = value.replace(/\D/g, '');
+        return digits.length === 10 || digits.length === 11;
+    }
 
-    // Função para mostrar mensagem de erro e aplicar estilo
-    const showError = (fieldId, message) => {
-        const errorElement = document.querySelector(`.error-message[data-field="${fieldId}"]`);
+    function validateBirthDate(value) {
+        if (!value) {
+            return { valid: false, message: 'Informe sua data de nascimento.' };
+        }
+
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+        if (!match) {
+            return { valid: false, message: 'Insira uma data de nascimento válida.' };
+        }
+
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+
+        const parsedDate = new Date(year, month - 1, day);
+        const dateExists =
+            parsedDate.getFullYear() === year &&
+            parsedDate.getMonth() === month - 1 &&
+            parsedDate.getDate() === day;
+
+        if (!dateExists) {
+            return { valid: false, message: 'Insira uma data de nascimento válida.' };
+        }
+
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        if (parsedDate > today) {
+            return { valid: false, message: 'A data de nascimento não pode ser uma data futura.' };
+        }
+
+        return { valid: true, message: '' };
+    }
+
+    // --- Exibição e limpeza de erros ---
+    function showError(fieldName, message) {
+        const errorElement = document.querySelector(`.error-message[data-field="${fieldName}"]`);
         if (errorElement) {
             errorElement.textContent = message;
-            errorElement.style.display = 'block';
-            // Adiciona a classe de erro ao input ou select
-            const inputElement = document.querySelector(`[name="${fieldId}"]`);
-            if (inputElement) {
-                inputElement.classList.add('error');
-            }
+            errorElement.classList.add('visible');
         }
-    };
+        const inputElement = registrationForm.querySelector(`[name="${fieldName}"]`);
+        if (inputElement) {
+            inputElement.classList.add('error');
+        }
+    }
 
-    // Função para esconder mensagem de erro e remover estilo
-    const hideError = (fieldId) => {
-        const errorElement = document.querySelector(`.error-message[data-field="${fieldId}"]`);
+    function hideError(fieldName) {
+        const errorElement = document.querySelector(`.error-message[data-field="${fieldName}"]`);
         if (errorElement) {
-            errorElement.style.display = 'none';
-            // Remove a classe de erro do input ou select
-            const inputElement = document.querySelector(`[name="${fieldId}"]`);
-            if (inputElement) {
-                inputElement.classList.remove('error');
-            }
+            errorElement.textContent = '';
+            errorElement.classList.remove('visible');
         }
-    };
-
-    // Adicionar listeners para esconder erros ao digitar/selecionar em inputs e selects
-    const inputs = registrationForm.querySelectorAll('input:not([type="file"]), select');
-    inputs.forEach(input => {
-        const fieldName = input.name;
-        if (fieldName) { // Só se o campo tiver um atributo 'name'
-            input.addEventListener('input', () => hideError(fieldName));
-            input.addEventListener('change', () => hideError(fieldName)); // Para selects e dates
+        const inputElement = registrationForm.querySelector(`[name="${fieldName}"]`);
+        if (inputElement) {
+            inputElement.classList.remove('error');
         }
-    });
-
-    // --- Adição de Listeners para máscaras ---
-    document.getElementById('CPF').addEventListener('input', function() {
-        mascara(this);
-    });
-    document.getElementById('Tel').addEventListener('keyup', handlePhone);
-    document.getElementById('CEP').addEventListener('keyup', handleZipCode);
-
-    // --- Lógica do campo de data de nascimento ---
-    const nascInput = document.getElementById('Nasc');
-    if (nascInput) {
-        const today = new Date();
-        const fifteenYearsAgo = new Date(today.getFullYear() - 15, today.getMonth(), today.getDate());
-        const formattedDate = fifteenYearsAgo.toISOString().split('T')[0];
-        nascInput.setAttribute('max', formattedDate);
     }
 
-    // --- Lógica de upload de arquivos ---
-    document.getElementById("Document").addEventListener("change", function() {
-        if (this.files.length > 0) {
-            const fileName = this.files[0].name;
-            document.getElementById("selectedFile").textContent = `Documento Selecionado: ${fileName}`;
+    // --- Validadores por campo ---
+    function validateNome() {
+        if (!nomeInput.value.trim()) {
+            showError('nomeCompleto', 'Informe seu nome completo.');
+            return false;
         }
-        hideError('documentoIdentidade'); // Esconde erro se um arquivo for selecionado
-    });
-
-    document.getElementById("Comprovante").addEventListener("change", function() {
-        var displayElement = document.getElementById("comprovanteSelectedfile");
-        if (displayElement && this.files.length > 0) {
-            const fileName = this.files[0].name;
-            displayElement.textContent = `Documento Selecionado: ${fileName}`;
-        }
-        hideError('comprovanteResidencia'); // Esconde erro se um arquivo for selecionado
-    });
-
-    // --- Lógica da seleção das trilhas ---
-    const trilhaOptions = document.querySelectorAll('.grid-select-option');
-    trilhaOptions.forEach(option => {
-        option.addEventListener('click', function() {
-            trilhaOptions.forEach(opt => opt.setAttribute('data-selected', 'false'));
-            this.setAttribute('data-selected', 'true');
-            hideError('trilhaAprendizagem'); // Esconde o erro da trilha quando uma é selecionada
-        });
-    });
-
-    // --- Lógica do checkbox de termos ---
-    const termsCheckbox = document.getElementById('termsCheckbox');
-    if (termsCheckbox) {
-        termsCheckbox.addEventListener('change', function() {
-            console.log('Terms accepted:', this.checked);
-        });
+        hideError('nomeCompleto');
+        return true;
     }
 
-    // Event Listener para o SUBMIT do formulário
-    registrationForm.addEventListener('submit', async (e) => {
-        e.preventDefault(); // Impede o envio padrão do formulário (que recarregaria a página)
-
-        // Limpar mensagens de erro anteriores e remover classes de erro dos inputs
-        document.querySelectorAll('.error-message').forEach(el => el.style.display = 'none');
-        document.querySelectorAll('input.error, select.error').forEach(el => el.classList.remove('error'));
-
-
-        let isValid = true; // Flag para verificar a validade do formulário
-
-        // 1. Coleta e validação dos dados de texto/select
-        const rawData = {
-            nomeCompleto: document.getElementById('Nome').value.trim(),
-            dataNascimento: document.getElementById('Nasc').value.trim(),
-            cpf: document.getElementById('CPF').value.replace(/\D/g, '').trim(),
-            sexo: document.getElementById('Sexo').value.trim(),
-            email: document.getElementById('Email').value.trim(),
-            telefone: document.getElementById('Tel').value.replace(/\D/g, '').trim(),
-            cep: document.getElementById('CEP').value.replace(/\D/g, '').trim(),
-            rua: document.getElementById('Rua').value.trim(),
-            numero: document.getElementById('Número').value.trim(),
-            cidade: document.getElementById('Cidade').value.trim(),
-            estado: document.getElementById('Estado').value.trim(),
-            username: document.getElementById('Usuário').value.trim(),
-            password: document.getElementById('Senha').value.trim(),
-            // Trilha e termos serão tratados separadamente para validação específica
-        };
-
-        // Validação de campos obrigatórios simples
-        for (const [key, value] of Object.entries(rawData)) {
-            if (value === '') { // Usar === '' após o .trim() para campos de texto
-                showError(key, `O campo é obrigatório.`);
-                isValid = false;
-            }
+    function validateDataNascimento() {
+        const dateCheck = validateBirthDate(nascInput.value.trim());
+        if (!dateCheck.valid) {
+            showError('dataNascimento', dateCheck.message);
+            return false;
         }
+        hideError('dataNascimento');
+        return true;
+    }
 
-        // Validação específica para o campo de upload de identidade
-        const documentFile = document.getElementById('Document').files[0];
-        if (!documentFile) {
-            showError('documentoIdentidade', 'O documento de identidade é obrigatório.');
-            isValid = false;
+    function validateCPF() {
+        const cpf = cpfInput.value.trim();
+        if (!cpf) {
+            showError('cpf', 'Informe seu CPF.');
+            return false;
         }
-
-        // Validação específica para o campo de upload de comprovante de residência
-        const comprovanteFile = document.getElementById('Comprovante').files[0];
-        if (!comprovanteFile) {
-            showError('comprovanteResidencia', 'O comprovante de residência é obrigatório.');
-            isValid = false;
+        if (!isValidCPF(cpf)) {
+            showError('cpf', 'Insira um CPF válido.');
+            return false;
         }
+        hideError('cpf');
+        return true;
+    }
 
-        // Validação da trilha de aprendizagem
-        const selectedTrilhaOption = document.querySelector('.grid-select-option[data-selected="true"]');
-        let trilhaAprendizagemValue = null;
-        if (selectedTrilhaOption) {
-            trilhaAprendizagemValue = selectedTrilhaOption.dataset.value;
-        } else {
-            showError('trilhaAprendizagem', 'Selecione uma trilha de aprendizagem.');
-            isValid = false;
+    function validateSexo() {
+        if (!sexoSelect.value.trim()) {
+            showError('sexo', 'Selecione uma opção.');
+            return false;
         }
+        hideError('sexo');
+        return true;
+    }
 
-        // Validação dos termos e condições
+    function validateEmail() {
+        const email = emailInput.value.trim();
+        if (!email) {
+            showError('email', 'Informe seu e-mail.');
+            return false;
+        }
+        if (!isValidEmail(email)) {
+            showError('email', 'Insira um e-mail válido.');
+            return false;
+        }
+        hideError('email');
+        return true;
+    }
+
+    function validateTelefone() {
+        const telefone = telInput.value.trim();
+        if (!telefone || !isValidPhone(telefone)) {
+            showError('telefone', 'Insira um número de telefone válido');
+            return false;
+        }
+        hideError('telefone');
+        return true;
+    }
+
+    function validateTermos() {
         if (!termsCheckbox.checked) {
-            alert('Você deve concordar com os Termos e Condições e com a Política de Privacidade para fazer a inscrição.');
-            isValid = false;
+            showError('termosAceitos', 'Você precisa aceitar os Termos e Condições e a Política de Privacidade.');
+            return false;
         }
+        hideError('termosAceitos');
+        return true;
+    }
 
-        if (!isValid) {
-            console.log('Formulário inválido. Corrija os erros.');
-            return; // Impede o envio se houver erros de validação
-        }
+    // --- Listeners de máscaras, limpeza e validação ao sair do campo (blur) ---
+    cpfInput.addEventListener('input', (event) => {
+        event.target.value = formatCPF(event.target.value);
+    });
 
-        // Se o formulário for válido, prosseguir com o envio
-        console.log('Formulário válido. Enviando dados...');
+    telInput.addEventListener('input', (event) => {
+        event.target.value = formatPhone(event.target.value);
+    });
 
-        // Criar FormData para enviar dados e arquivos
-        const formToSend = new FormData();
-        for (const key in rawData) {
-            formToSend.append(key, rawData[key]);
-        }
-        formToSend.append('trilhaAprendizagem', trilhaAprendizagemValue);
-        formToSend.append('termosAceitos', termsCheckbox.checked);
+    const formFields = registrationForm.querySelectorAll('input, select');
+    formFields.forEach((field) => {
+        if (!field.name) return;
+        field.addEventListener('input', () => hideError(field.name));
+        field.addEventListener('change', () => hideError(field.name));
+    });
 
-        // Adicionar arquivos ao FormData
-        if (documentFile) {
-            formToSend.append('documentoIdentidadeFile', documentFile); // Nome do campo esperado pelo seu backend
-        }
-        if (comprovanteFile) {
-            formToSend.append('comprovanteResidenciaFile', comprovanteFile); // Nome do campo esperado pelo seu backend
-        }
+    nomeInput.addEventListener('blur', validateNome);
+    nascInput.addEventListener('blur', validateDataNascimento);
+    cpfInput.addEventListener('blur', validateCPF);
+    sexoSelect.addEventListener('blur', validateSexo);
+    emailInput.addEventListener('blur', validateEmail);
+    telInput.addEventListener('blur', validateTelefone);
 
-        try {
-            // A URL DEVE SER APENAS '/register' ou 'http://localhost:3000/register'
-            const response = await fetch('http://localhost:3000/register', {
-                method: 'POST',
-                body: formToSend, // FormData não precisa de 'Content-Type' customizado para 'multipart/form-data'
-            });
+    // --- Validação completa no envio do formulário ---
+    registrationForm.addEventListener('submit', (event) => {
+        event.preventDefault();
 
-            if (response.ok) {
-                const result = await response.json();
-                console.log('Inscrição realizada com sucesso!', result);
-                alert('Inscrição realizada com sucesso!');
-                window.location.href = '/login.html'; // Redireciona para a página de login
+        const results = [
+            validateNome(),
+            validateDataNascimento(),
+            validateCPF(),
+            validateSexo(),
+            validateEmail(),
+            validateTelefone(),
+            validateTermos(),
+        ];
 
-                registrationForm.reset();
-                document.getElementById("selectedFile").textContent = '';
-                document.getElementById("comprovanteSelectedfile").textContent = '';
-                trilhaOptions.forEach(opt => opt.setAttribute('data-selected', 'false'));
-
-                registrationForm.reset(); 
-                document.getElementById("selectedFile").textContent = ''; 
-                document.getElementById("comprovanteSelectedfile").textContent = ''; 
-                trilhaOptions.forEach(opt => opt.setAttribute('data-selected', 'false'));
-                window.location.href = '/login.html';
-            } else {
-                // Capturar o erro do backend mais detalhadamente
-                const errorData = await response.json().catch(() => ({ message: 'Resposta não é JSON ou erro desconhecido.' }));
-                console.error('Erro na inscrição:', response.status, errorData);
-                alert(`Erro ao fazer inscrição (${response.status}): ${errorData.message || 'Verifique os dados e tente novamente.'}`);
-            }
-        } catch (error) {
-            console.error('Erro de rede ou no servidor:', error);
-            alert('Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.');
+        if (results.includes(false)) {
+            return;
         }
     });
 });
