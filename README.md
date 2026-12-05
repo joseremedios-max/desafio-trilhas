@@ -1,79 +1,42 @@
-# Programa Trilhas - Sistema de Inscrição
+# Programa Trilhas - Formulário de Inscrição
 
-## 1. O que é o projeto
+## 1. Sobre o projeto
 
-O Programa Trilhas é uma plataforma educacional que oferece diferentes percursos formativos (trilhas) nas áreas de tecnologia da informação e desenvolvimento. Este projeto consiste em um sistema de inscrição e autenticação para o programa, permitindo que usuários se registrem, selecionem uma trilha de aprendizagem e acessem a plataforma.
+Formulário de inscrição estático para o Programa Trilhas, construído com HTML, CSS e JavaScript puro, com máscaras de entrada e validação completa no cliente.
 
-O sistema possui um formulário completo de inscrição com validação de dados, integração com API de CEP para autopreenchimento de endereço, e uma interface de login para acesso de usuários já cadastrados.
+## 2. Estrutura de arquivos
 
-## 2. Como rodar localmente
+```text
+.
+├── index.html
+├── index.js
+├── README.md
+├── Styles/
+│   └── index.css
+└── Assets/
+    ├── IconArrow.png
+    ├── image.png
+    └── image1.png
+```
 
-### Pré-requisitos
-- Navegador web moderno (Chrome, Firefox, Edge, Safari)
-- Conexão com internet (para a funcionalidade de busca de CEP)
+## 3. Como executar localmente
 
-### Passos para execução
-1. Clone o repositório para sua máquina local:
-   ```
-   https://github.com/Millxer/projeto-3.git
-   ```
+Por ser um projeto 100% estático (sem dependências externas ou backend), basta abrir o arquivo `index.html` diretamente em qualquer navegador moderno (Chrome, Firefox, Edge ou Safari) ou usar uma extensão como o Live Server no VS Code.
 
-2. Certifique-se de que a estrutura de arquivos está correta:
-   ```
-   - Home.html
-   - Login.html
-   - Home.js
-   - Styles/
-     - Home.css
-   - Assets/
-     - Archive.png
-     - BackEnd.png
-     - CheckIcon.png
-     - CloudIcon.png
-     - ErrorMsg.png
-     - FrontEnd.png
-     - IconError.png
-     - IconErrorDown.png
-     - image.png
-     - image1.png
-     - Jogos.png
-     - TI.png
-     - UX.png
-   ```
+## 4. Funcionalidades e validações
 
-3. Abra o projeto no Visual Studio Code
+- **Validação customizada (`novalidate`)**: desativa os balões nativos do navegador e exibe mensagens específicas por campo diretamente na tela.
+- **Nome completo**: campo obrigatório.
+- **Data de nascimento**: verifica se a data informada é válida (existente no calendário) e não é futura.
+- **CPF**: máscara automática (`000.000.000-00`), validação de 11 dígitos, bloqueio de sequências repetidas (ex.: `111.111.111-11`) e cálculo dos dois dígitos verificadores.
+- **Sexo**: seleção obrigatória.
+- **E-mail**: validação de formato com expressão regular (ex.: `nome@email.com`).
+- **Telefone**: máscara automática (`(00) 0000-0000` / `(00) 00000-0000`) e validação de 10 ou 11 dígitos com a mensagem `"Insira um número de telefone válido"`.
+- **Termos e Condições**: validação de aceite com mensagem de erro exibida na tela.
+- **Layout responsivo**: estrutura em duas colunas no desktop e coluna única em telas menores.
 
-## 3. Tecnologias utilizadas
+## 5. Tecnologias utilizadas
 
-- **HTML**: Estruturação do conteúdo
-- **CSS**: Estilização e layout responsivo
-- **JavaScript**: Validações, máscaras de entrada e interatividade
-- **LocalStorage API**: Armazenamento local para auto-salvamento do formulário
-- **Fetch API**: Integração com o serviço ViaCEP para busca de endereços
-- **DOM Manipulation**: Manipulação dinâmica de elementos HTML
-
-## 4. Principais funcionalidades
-
-### Formulário de Inscrição
-- **Validação em tempo real**: Verificação de campos obrigatórios e formatos específicos
-- **Máscaras de entrada**: Formatação automática para CPF, telefone e CEP
-- **Validação de idade**: Verificação se o usuário tem pelo menos 15 anos
-- **Busca automática de CEP**: Preenchimento automático de endereço a partir do CEP
-- **Upload de documentos**: Possibilidade de envio de documento de identidade e comprovante de residência
-- **Seleção de trilha**: Interface para escolha da trilha de aprendizagem
-- **Auto-salvamento**: Armazenamento temporário das informações durante o preenchimento
-- **Mensagem de sucesso**: Confirmação de cadastro realizado com redirecionamento
-
-### Sistema de Login
-- Interface para acesso de usuários já registrados
-- Validação de campos obrigatórios
-- Redirecionamento para cadastro caso o usuário não possua conta
-
-### Design responsivo
-- Layout dividido em duas partes: formulário e área visual
-- Design adaptável a diferentes tamanhos de tela
-- Interface intuitiva e de fácil navegação
-
-### Segurança
-- Validação tanto no cliente quanto no envio do formulário
-- Verificações de formato para dados críticos como CPF e e-mail
+- **HTML5**
+- **CSS3**
+- **JavaScript (ES6+)**
